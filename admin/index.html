@@ -166,6 +166,15 @@
                                     <input id="tMaxTeams" class="t-input" type="number" min="2" value="16">
                                 </label>
                             </div>
+                            <div class="admin-row" style="margin-top:10px">
+                                <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Организатор (имя на сайте)
+                                    <input id="tOrganizerName" class="t-input" placeholder="например, Иван Петров или клуб «Сет»">
+                                </label>
+                                <label id="tOwnerWrap" class="hidden" style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Владелец в админке (ownerId)
+                                    <input id="tOwnerId" class="t-input" placeholder="логин GitHub или псевдоним">
+                                </label>
+                            </div>
+                            <p class="admin-note hidden" id="tOwnerNote">Для организатора без GitHub укажите псевдоним в поле «Владелец»: турнир будет привязан к нему, а имя организатора появится на публичной странице. Управлять турниром сможете только вы (super_admin).</p>
                             <div class="admin-actions" style="margin-top:12px">
                                 <button class="btn-sm btn-primary" type="submit" id="tSaveBtn">Создать турнир</button>
                                 <button class="btn-sm btn-ghost hidden" type="button" id="tCancelBtn">Отмена</button>
