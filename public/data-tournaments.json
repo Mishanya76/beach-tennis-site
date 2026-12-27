@@ -1,8 +1,18 @@
 {
   "admins": {
-    "super_admins": ["Mishanya76"],
+    "super_admins": [
+      "Mishanya76"
+    ],
     "organizers": []
   },
-  "players": [],
+  "players": [
+    {
+      "id": "p_my67jo7y_di5yw4",
+      "lastName": "TEST",
+      "firstName": "CHECK",
+      "telegram": "@test_check",
+      "gender": "M"
+    }
+  ],
   "tournaments": []
 }
