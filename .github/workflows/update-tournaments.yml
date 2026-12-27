@@ -382,6 +382,8 @@ jobs:
           NODE
 
       - name: Commit changes
+        env:
+          COMMIT_MESSAGE: "chore(tournaments): ${{ inputs.action }} by ${{ inputs.actor }}"
         run: |
           if git diff --quiet -- public/data-tournaments.json; then
             echo "No changes to commit."
