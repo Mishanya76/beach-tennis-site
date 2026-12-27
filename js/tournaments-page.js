@@ -82,6 +82,7 @@
             <div class="t-card__meta">
               <span>📅 ${fmtDateRange(t.startDate, t.endDate)}</span>
               <span>👥 Команд: ${teamsCount}${maxTeams}</span>
+              ${t.organizerName ? `<span>🏆 Организатор: ${esc(t.organizerName)}</span>` : ''}
             </div>
           </div>
         </article>
@@ -185,6 +186,7 @@
             <div class="k">Формат</div><div>${esc(typeLabel(t.type))}, ${esc(t.format || '—')}</div>
             <div class="k">Счёт</div><div>${esc(t.scoringFormat || '—')}</div>
             <div class="k">Команд</div><div>${(t.teams || []).length}${t.maxTeams ? ' / ' + t.maxTeams : ''}</div>
+            ${t.organizerName ? `<div class="k">Организатор</div><div>${esc(t.organizerName)}</div>` : ''}
           </div>
         </div>
         <div class="detail-panel">
