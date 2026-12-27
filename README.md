@@ -3,6 +3,11 @@
 Раздел турниров входит в основной статический сайт (HTML + CSS + JS, без сборки).
 Все страницы используют общие стили и навигацию сайта.
 
+**Развёрнуто на GitHub Pages:**
+- Сайт: https://mishanya76.github.io/beach-tennis-site/
+- Админка: https://mishanya76.github.io/beach-tennis-site/admin/index.html
+- Репозиторий: https://github.com/Mishanya76/beach-tennis-site
+
 ## Структура
 
 | Путь | Назначение |
@@ -44,14 +49,12 @@
 
 ## Создание GitHub PAT для входа в `/admin`
 
-1. GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
-2. **Resource owner**: ваш аккаунт; **Repository access**: Only select repositories → репозиторий проекта.
-3. **Permissions**:
-   - **Actions**: `Read and write`
-   - **Contents**: `Read`
-   - **Metadata**: `Read`
-4. **Expiration**: 90 дней (рекомендуется).
-5. Скопируйте токен (`github_pat_...`) и вставьте в поле «GitHub token» на `/admin`, нажмите «Войти».
+Нужен **classic PAT** (fine-grained PAT не может запускать `workflow_dispatch` — GitHub возвращает 403 даже при `Actions: Read and write`):
+
+1. GitHub → **Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token (classic)**.
+2. **Note**: `beach-tennis-admin`, **Expiration**: 90 дней (рекомендуется).
+3. **Select scopes**: `repo` (полный доступ к репозиториям) и `workflow` (запуск Actions).
+4. Скопируйте токен (`ghp_...`) и вставьте в поле «GitHub token» на `/admin`, нажмите «Войти».
 
 При входе выполняется `GET https://api.github.com/user` → `login` → проверка в
 `admins.super_admins` / `admins.organizers`. Если пользователь не найден — выводится
@@ -62,9 +65,9 @@
 1. Скопируйте `.env.example` в `.env` (файл `.env` уже создан и добавлен в `.gitignore`).
 2. Запишите в `.env` свой токен:
    ```ini
-   GH_PAT=github_pat_...
-   REPO_OWNER=ваш-логин
-   REPO_NAME=название-репозитория
+   GH_PAT=ghp_...   # classic PAT с правами repo + workflow
+   REPO_OWNER=Mishanya76
+   REPO_NAME=beach-tennis-site
    ```
 3. Запустите локальный сервер из корня проекта:
    ```powershell
