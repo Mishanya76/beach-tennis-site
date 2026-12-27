@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Турниры — Пляжный теннис</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <link rel="stylesheet" href="../css/tournaments.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+</head>
+<body>
+    <header class="header">
+        <div class="container header__wrapper">
+            <a href="../index.html" class="logo">Пляжный теннис<br><span>Самарская область</span></a>
+            <nav class="nav" id="nav">
+                <a href="../index.html#news">Новости</a>
+                <a href="../tournaments/index.html" class="active">Турниры</a>
+                <a href="../index.html#gallery">Галерея</a>
+                <a href="../index.html#training">Тренировки</a>
+                <a href="../index.html#centers">Центры</a>
+                <a href="../index.html#contacts">Контакты</a>
+            </nav>
+            <button class="burger" id="burger" aria-label="Меню">
+                <span></span><span></span><span></span>
+            </button>
+        </div>
+    </header>
+
+    <section class="page-hero">
+        <div class="container">
+            <div class="page-hero__row">
+                <div>
+                    <h1 class="page-hero__title" id="pageTitle">Турниры</h1>
+                    <p class="page-hero__desc" id="pageDesc">Расписание, составы команд, сетки и результаты турниров по пляжному теннису.</p>
+                </div>
+                <a href="../admin/index.html" class="btn btn--outline" id="adminLink">Админка</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="t-section">
+        <div class="container">
+            <div id="listView">
+                <div class="filters" id="filters">
+                    <label>Тип
+                        <select id="fType" class="t-select">
+                            <option value="">Все</option>
+                            <option value="single">Одиночный</option>
+                            <option value="doubles">Парный</option>
+                            <option value="mixed">Микст</option>
+                        </select>
+                    </label>
+                    <label>Город
+                        <input id="fCity" class="t-input" type="text" placeholder="Например, Самара">
+                    </label>
+                    <label>Дата с
+                        <input id="fFrom" class="t-input" type="date">
+                    </label>
+                    <label>Дата по
+                        <input id="fTo" class="t-input" type="date">
+                    </label>
+                    <button class="btn-sm btn-ghost" id="fReset" type="button">Сбросить</button>
+                </div>
+                <div id="tournamentsList" class="t-grid">
+                    <div class="t-empty">Загрузка турниров...</div>
+                </div>
+            </div>
+
+            <div id="detailView" class="hidden">
+                <p style="margin-bottom:16px"><a class="t-link" href="./">← Все турниры</a></p>
+                <div id="tournamentDetail">
+                    <div class="t-empty">Загрузка турнира...</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <div class="container footer__wrapper">
+            <div class="footer__brand">
+                <a href="../index.html" class="logo">Пляжный теннис<br><span>Самарская область</span></a>
+                <p>Развитие пляжного тенниса в регионе</p>
+            </div>
+            <nav class="footer__nav">
+                <a href="../index.html#news">Новости</a>
+                <a href="../tournaments/index.html">Турниры</a>
+                <a href="../index.html#centers">Центры</a>
+                <a href="../admin/index.html">Админка</a>
+            </nav>
+            <div class="footer__contacts">
+                <a href="tel:+78461234567">+7 (846) 123-45-67</a>
+                <p>г. Самара</p>
+            </div>
+        </div>
+        <div class="footer__bottom">
+            <div class="container">
+                <div class="footer__legal">
+                    <span class="footer__age">0+</span>
+                    <span>© 2026 Пляжный теннис Самарской области</span>
+                </div>
+            </div>
+        </div>
+    </footer>
+    <script src="../js/tournaments-common.js"></script>
+    <script src="../js/tournaments-page.js"></script>
+    <script>
+    // mobile nav
+    document.addEventListener('DOMContentLoaded', function() {
+        var burger = document.getElementById('burger');
+        var nav = document.getElementById('nav');
+        if (burger && nav) {
+            burger.addEventListener('click', function() { nav.classList.toggle('open'); });
+            nav.querySelectorAll('a').forEach(function(a) { a.addEventListener('click', function() { nav.classList.remove('open'); }); });
+        }
+    });
+    </script>
+</body>
+</html>
