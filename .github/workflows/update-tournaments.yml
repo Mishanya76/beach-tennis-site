@@ -1,0 +1,394 @@
+name: Update tournaments data
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Action to perform"
+        required: true
+        type: choice
+        options:
+          - add_player
+          - update_player
+          - delete_player
+          - add_tournament
+          - update_tournament
+          - delete_tournament
+          - add_team
+          - remove_team
+          - generate_bracket
+          - update_match_score
+          - update_roles
+      payload:
+        description: "JSON payload"
+        required: true
+        type: string
+      actor:
+        description: "GitHub username of initiator"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Apply action
+        env:
+          ACTION: ${{ inputs.action }}
+          PAYLOAD: ${{ inputs.payload }}
+          ACTOR: ${{ inputs.actor }}
+          COMMIT_MESSAGE: "chore(tournaments): ${{ inputs.action }} by ${{ inputs.actor }}"
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+
+          const FILE = 'public/data-tournaments.json';
+          const action = process.env.ACTION;
+          const actor = (process.env.ACTOR || '').trim();
+          let payload;
+          try { payload = JSON.parse(process.env.PAYLOAD || '{}'); }
+          catch (e) { throw new Error('Invalid payload JSON: ' + e.message); }
+
+          const data = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+          data.admins = data.admins || { super_admins: [], organizers: [] };
+          data.players = data.players || [];
+          data.tournaments = data.tournaments || [];
+
+          const superAdmins = (data.admins.super_admins || []).map(s => s.toLowerCase());
+          const organizers = (data.admins.organizers || []).map(s => s.toLowerCase());
+          const actorLower = actor.toLowerCase();
+
+          const isSuper = superAdmins.includes(actorLower);
+          const isOrganizer = organizers.includes(actorLower);
+          if (!isSuper && !isOrganizer) throw new Error('Access denied: actor is not an admin');
+
+          const role = isSuper ? 'super_admin' : 'organizer';
+
+          function uid(prefix) {
+            return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+          }
+          function ensure(cond, msg) { if (!cond) throw new Error(msg); }
+          function normTelegram(t) {
+            if (!t) return '';
+            t = String(t).trim();
+            if (!t) return '';
+            t = t.replace(/^https?:\/\/t\.me\//i, '').replace(/^@/, '');
+            return t ? '@' + t : '';
+          }
+          function getPlayer(id) {
+            const p = data.players.find(x => x.id === id);
+            ensure(p, 'Player not found: ' + id);
+            return p;
+          }
+          function getTournament(id) {
+            const t = data.tournaments.find(x => x.id === id);
+            ensure(t, 'Tournament not found: ' + id);
+            return t;
+          }
+          function canManageTournament(t) {
+            if (isSuper) return true;
+            return t.ownerId && t.ownerId.toLowerCase() === actorLower;
+          }
+          function assertTournamentOwner(t) {
+            ensure(canManageTournament(t), 'Forbidden: not tournament owner');
+          }
+          function validateTeamForTournament(t, playerIds) {
+            const ids = playerIds.filter(Boolean);
+            if (t.type === 'single') {
+              ensure(ids.length === 1, 'Single tournament team must have exactly 1 player');
+            } else if (t.type === 'doubles') {
+              ensure(ids.length === 2, 'Doubles tournament team must have exactly 2 players');
+            } else if (t.type === 'mixed') {
+              ensure(ids.length === 2, 'Mixed tournament team must have exactly 2 players');
+              const p1 = getPlayer(ids[0]);
+              const p2 = getPlayer(ids[1]);
+              const genders = [p1.gender, p2.gender].sort().join('+');
+              ensure(genders === 'F+M', 'Mixed team must have 1 man (M) and 1 woman (F)');
+            } else {
+              throw new Error('Unknown tournament type: ' + t.type);
+            }
+            for (const id of ids) getPlayer(id);
+            // no duplicates
+            ensure(new Set(ids).size === ids.length, 'Duplicate players in team');
+            // no player reused in same tournament
+            const used = new Set();
+            for (const team of (t.teams || [])) {
+              [team.player1Id, team.player2Id].filter(Boolean).forEach(id => used.add(id));
+            }
+            for (const id of ids) {
+              ensure(!used.has(id), 'Player already in another team in this tournament: ' + id);
+            }
+            return ids;
+          }
+
+          function nextPowerOfTwo(n) { let p = 1; while (p < n) p *= 2; return p; }
+
+          function generateBracket(t) {
+            const teams = t.teams || [];
+            ensure(teams.length >= 2, 'Need at least 2 teams to generate bracket');
+            const size = nextPowerOfTwo(teams.length);
+            const totalRounds = Math.log2(size);
+            const matches = [];
+            // round 1 (consecutive pairing; trailing slots are byes)
+            const round1 = [];
+            for (let i = 0; i < size / 2; i++) {
+              const teamA = teams[2 * i] || null;
+              const teamB = teams[2 * i + 1] || null;
+              round1.push({
+                id: uid('m'),
+                round: 1,
+                position: i + 1,
+                teamAId: teamA ? teamA.id : null,
+                teamBId: teamB ? teamB.id : null,
+                scores: null,
+                winnerId: null,
+                status: 'scheduled'
+              });
+            }
+            matches.push(...round1);
+
+            // later rounds placeholders
+            let prevRound = round1;
+            for (let r = 2; r <= totalRounds; r++) {
+              const cur = [];
+              for (let i = 0; i < prevRound.length / 2; i++) {
+                cur.push({
+                  id: uid('m'),
+                  round: r,
+                  position: i + 1,
+                  teamAId: null,
+                  teamBId: null,
+                  scores: null,
+                  winnerId: null,
+                  status: 'scheduled'
+                });
+              }
+              matches.push(...cur);
+              prevRound = cur;
+            }
+
+            // auto-advance byes in round 1
+            for (const m of matches.filter(x => x.round === 1)) {
+              if (m.teamAId && !m.teamBId) { m.winnerId = m.teamAId; m.status = 'bye'; }
+              else if (!m.teamAId && m.teamBId) { m.winnerId = m.teamBId; m.status = 'bye'; }
+            }
+            // propagate byes
+            propagateWinners(matches, totalRounds);
+            t.matches = matches;
+            t.format = 'single_elimination';
+          }
+
+          function propagateWinners(matches, totalRounds) {
+            for (let r = 1; r < totalRounds; r++) {
+              const roundMatches = matches.filter(m => m.round === r).sort((a,b)=>a.position-b.position);
+              const nextRound = matches.filter(m => m.round === r + 1).sort((a,b)=>a.position-b.position);
+              for (let i = 0; i < roundMatches.length; i++) {
+                const m = roundMatches[i];
+                if (!m.winnerId) continue;
+                const target = nextRound[Math.floor(i / 2)];
+                if (!target) continue;
+                if (i % 2 === 0) { if (!target.teamAId) target.teamAId = m.winnerId; }
+                else { if (!target.teamBId) target.teamBId = m.winnerId; }
+              }
+            }
+          }
+
+          function computeWinner(m) {
+            ensure(Array.isArray(m.scores) && m.scores.length > 0, 'Scores required');
+            let aSets = 0, bSets = 0;
+            for (const s of m.scores) {
+              ensure(typeof s.a === 'number' && typeof s.b === 'number', 'Invalid score');
+              if (s.a > s.b) aSets++; else if (s.b > s.a) bSets++;
+              else throw new Error('Set cannot be a tie');
+            }
+            ensure(aSets !== bSets, 'Match cannot end in a tie');
+            return aSets > bSets ? m.teamAId : m.teamBId;
+          }
+
+          switch (action) {
+            case 'add_player': {
+              ensure(payload.lastName && payload.firstName && payload.gender, 'lastName, firstName, gender are required');
+              ensure(['M','F'].includes(payload.gender), 'gender must be M or F');
+              const player = {
+                id: uid('p'),
+                lastName: String(payload.lastName).trim(),
+                firstName: String(payload.firstName).trim(),
+                telegram: normTelegram(payload.telegram),
+                gender: payload.gender
+              };
+              data.players.push(player);
+              break;
+            }
+            case 'update_player': {
+              ensure(payload.id, 'player id required');
+              const p = getPlayer(payload.id);
+              if (payload.lastName !== undefined) { ensure(String(payload.lastName).trim(), 'lastName required'); p.lastName = String(payload.lastName).trim(); }
+              if (payload.firstName !== undefined) { ensure(String(payload.firstName).trim(), 'firstName required'); p.firstName = String(payload.firstName).trim(); }
+              if (payload.telegram !== undefined) p.telegram = normTelegram(payload.telegram);
+              if (payload.gender !== undefined) { ensure(['M','F'].includes(payload.gender), 'gender must be M or F'); p.gender = payload.gender; }
+              break;
+            }
+            case 'delete_player': {
+              ensure(isSuper, 'Only super_admin can delete players');
+              ensure(payload.id, 'player id required');
+              // prevent deletion if used in any team
+              for (const t of data.tournaments) {
+                for (const team of (t.teams || [])) {
+                  if (team.player1Id === payload.id || team.player2Id === payload.id) {
+                    throw new Error('Cannot delete player: used in tournament ' + t.title);
+                  }
+                }
+              }
+              const before = data.players.length;
+              data.players = data.players.filter(x => x.id !== payload.id);
+              ensure(data.players.length !== before, 'Player not found');
+              break;
+            }
+            case 'add_tournament': {
+              ensure(payload.title, 'title required');
+              const t = {
+                id: uid('t'),
+                title: String(payload.title).trim(),
+                type: payload.type || 'doubles',
+                ownerId: actor,
+                city: String(payload.city || '').trim(),
+                venue: String(payload.venue || '').trim(),
+                address: String(payload.address || '').trim(),
+                startDate: payload.startDate || '',
+                endDate: payload.endDate || '',
+                format: payload.format || 'single_elimination',
+                scoringFormat: payload.scoringFormat || '6_games',
+                maxTeams: Number(payload.maxTeams) || 16,
+                status: 'draft',
+                teams: [],
+                matches: []
+              };
+              ensure(['single','doubles','mixed'].includes(t.type), 'Invalid type');
+              data.tournaments.push(t);
+              break;
+            }
+            case 'update_tournament': {
+              ensure(payload.id, 'tournament id required');
+              const t = getTournament(payload.id);
+              assertTournamentOwner(t);
+              const fields = ['title','type','city','venue','address','startDate','endDate','format','scoringFormat','maxTeams','status'];
+              for (const f of fields) {
+                if (payload[f] !== undefined) t[f] = payload[f];
+              }
+              if (payload.type !== undefined) ensure(['single','doubles','mixed'].includes(t.type), 'Invalid type');
+              if (payload.status !== undefined) ensure(['draft','published','ongoing','finished'].includes(t.status), 'Invalid status');
+              if (payload.maxTeams !== undefined) t.maxTeams = Number(t.maxTeams) || 16;
+              // if type changed and teams exist, validate existing teams
+              if (payload.type !== undefined && (t.teams || []).length > 0) {
+                for (const team of t.teams) {
+                  const ids = [team.player1Id, team.player2Id].filter(Boolean);
+                  if (t.type === 'single') ensure(ids.length === 1, 'Existing team incompatible with single type');
+                  if (t.type === 'doubles') ensure(ids.length === 2, 'Existing team incompatible with doubles type');
+                  if (t.type === 'mixed') {
+                    ensure(ids.length === 2, 'Existing team incompatible with mixed type');
+                    const p1 = getPlayer(ids[0]); const p2 = getPlayer(ids[1]);
+                    ensure([p1.gender,p2.gender].sort().join('+') === 'F+M', 'Existing team incompatible with mixed type');
+                  }
+                }
+              }
+              break;
+            }
+            case 'delete_tournament': {
+              ensure(payload.id, 'tournament id required');
+              const t = getTournament(payload.id);
+              assertTournamentOwner(t);
+              data.tournaments = data.tournaments.filter(x => x.id !== payload.id);
+              break;
+            }
+            case 'add_team': {
+              ensure(payload.tournamentId, 'tournamentId required');
+              const t = getTournament(payload.tournamentId);
+              assertTournamentOwner(t);
+              ensure((t.teams || []).length < (t.maxTeams || 999), 'Tournament is full');
+              const ids = validateTeamForTournament(t, [payload.player1Id, payload.player2Id].filter(Boolean));
+              const team = { id: uid('tm'), player1Id: ids[0], player2Id: ids[1] || null };
+              t.teams = t.teams || [];
+              t.teams.push(team);
+              // reset matches if bracket was already generated? safer to keep but warn via UI; here just keep.
+              break;
+            }
+            case 'remove_team': {
+              ensure(payload.tournamentId && payload.teamId, 'tournamentId and teamId required');
+              const t = getTournament(payload.tournamentId);
+              assertTournamentOwner(t);
+              const hadMatches = (t.matches || []).length > 0;
+              t.teams = (t.teams || []).filter(x => x.id !== payload.teamId);
+              if (hadMatches) {
+                // removing team invalidates bracket
+                t.matches = [];
+              }
+              break;
+            }
+            case 'generate_bracket': {
+              ensure(payload.tournamentId, 'tournamentId required');
+              const t = getTournament(payload.tournamentId);
+              assertTournamentOwner(t);
+              generateBracket(t);
+              break;
+            }
+            case 'update_match_score': {
+              ensure(payload.tournamentId && payload.matchId, 'tournamentId and matchId required');
+              const t = getTournament(payload.tournamentId);
+              assertTournamentOwner(t);
+              const m = (t.matches || []).find(x => x.id === payload.matchId);
+              ensure(m, 'Match not found');
+              ensure(m.teamAId && m.teamBId, 'Match does not have two teams yet');
+              ensure(m.status !== 'bye', 'Cannot score a bye match');
+              m.scores = payload.scores;
+              m.winnerId = computeWinner(m);
+              m.status = 'finished';
+              // propagate to next round
+              const totalRounds = Math.max(...t.matches.map(x => x.round));
+              propagateWinners(t.matches, totalRounds);
+              // mark tournament ongoing/finished
+              const allDone = t.matches.every(x => x.status === 'finished' || x.status === 'bye' || (!x.teamAId && !x.teamBId));
+              if (allDone) t.status = 'finished';
+              else if (t.status === 'published') t.status = 'ongoing';
+              break;
+            }
+            case 'update_roles': {
+              ensure(isSuper, 'Only super_admin can update roles');
+              const super_admins = Array.isArray(payload.super_admins) ? payload.super_admins : data.admins.super_admins;
+              const organizers = Array.isArray(payload.organizers) ? payload.organizers : data.admins.organizers;
+              // normalize
+              const norm = arr => [...new Set(arr.map(x => String(x).trim()).filter(Boolean))];
+              data.admins.super_admins = norm(super_admins);
+              data.admins.organizers = norm(organizers);
+              ensure(data.admins.super_admins.length > 0, 'At least one super_admin required');
+              break;
+            }
+            default:
+              throw new Error('Unknown action: ' + action);
+          }
+
+          fs.writeFileSync(FILE, JSON.stringify(data, null, 2) + '\n', 'utf8');
+          console.log('Action applied:', action);
+          NODE
+
+      - name: Commit changes
+        run: |
+          if git diff --quiet -- public/data-tournaments.json; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add public/data-tournaments.json
+          git commit -m "$COMMIT_MESSAGE"
+          git push
