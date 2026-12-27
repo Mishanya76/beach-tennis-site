@@ -261,7 +261,8 @@ jobs:
                 id: uid('t'),
                 title: String(payload.title).trim(),
                 type: payload.type || 'doubles',
-                ownerId: actor,
+                ownerId: (isSuper && payload.ownerId && String(payload.ownerId).trim()) ? String(payload.ownerId).trim() : actor,
+                organizerName: String(payload.organizerName || '').trim(),
                 city: String(payload.city || '').trim(),
                 venue: String(payload.venue || '').trim(),
                 address: String(payload.address || '').trim(),
@@ -282,7 +283,12 @@ jobs:
               ensure(payload.id, 'tournament id required');
               const t = getTournament(payload.id);
               assertTournamentOwner(t);
-              const fields = ['title','type','city','venue','address','startDate','endDate','format','scoringFormat','maxTeams','status'];
+              const fields = ['title','type','city','venue','address','startDate','endDate','format','scoringFormat','maxTeams','status','organizerName'];
+              if (payload.ownerId !== undefined) {
+                ensure(isSuper, 'Only super_admin can change ownerId');
+                ensure(String(payload.ownerId).trim(), 'ownerId cannot be empty');
+                t.ownerId = String(payload.ownerId).trim();
+              }
               for (const f of fields) {
                 if (payload[f] !== undefined) t[f] = payload[f];
               }
