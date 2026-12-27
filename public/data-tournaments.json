@@ -6,5 +6,24 @@
     "organizers": []
   },
   "players": [],
-  "tournaments": []
+  "tournaments": [
+    {
+      "id": "t_my69dv7y_mq1jcv",
+      "title": "TEST Cup",
+      "type": "mixed",
+      "ownerId": "ivan_org",
+      "organizerName": "Иван Петров",
+      "city": "",
+      "venue": "",
+      "address": "",
+      "startDate": "",
+      "endDate": "",
+      "format": "single_elimination",
+      "scoringFormat": "6_games",
+      "maxTeams": 16,
+      "status": "draft",
+      "teams": [],
+      "matches": []
+    }
+  ]
 }
