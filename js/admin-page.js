@@ -37,6 +37,10 @@
   const tEnd = document.getElementById('tEnd');
   const tScoring = document.getElementById('tScoring');
   const tMaxTeams = document.getElementById('tMaxTeams');
+  const tOrganizerName = document.getElementById('tOrganizerName');
+  const tOwnerId = document.getElementById('tOwnerId');
+  const tOwnerWrap = document.getElementById('tOwnerWrap');
+  const tOwnerNote = document.getElementById('tOwnerNote');
   const tSaveBtn = document.getElementById('tSaveBtn');
   const tCancelBtn = document.getElementById('tCancelBtn');
   const adminTournamentsBody = document.getElementById('adminTournamentsBody');
@@ -85,6 +89,8 @@
       whoami.textContent = a.login;
       roleBadge.textContent = a.role === 'super_admin' ? 'super_admin' : 'organizer';
       rolesCard.classList.toggle('hidden', !isSuper());
+      tOwnerWrap.classList.toggle('hidden', !isSuper());
+      tOwnerNote.classList.toggle('hidden', !isSuper());
     }
   }
 
@@ -110,6 +116,8 @@
     tEnd.value = '';
     tScoring.value = '6_games';
     tMaxTeams.value = '16';
+    tOrganizerName.value = '';
+    tOwnerId.value = '';
     tSaveBtn.textContent = 'Создать турнир';
     tCancelBtn.classList.add('hidden');
     tStatusWrap.classList.add('hidden');
@@ -170,7 +178,7 @@
         '<td>' + esc(typeLabel(t.type)) + '</td>' +
         '<td><span class="t-badge t-badge--' + esc(t.status) + '">' + esc(statusLabel(t.status)) + '</span></td>' +
         '<td>' + fmtDateRange(t.startDate, t.endDate) + '</td>' +
-        '<td>' + esc(t.ownerId || '—') + '</td>' +
+        '<td>' + esc(t.organizerName || t.ownerId || '—') + (t.organizerName && t.ownerId && t.organizerName !== t.ownerId ? '<br><small style="color:#9ca3af">' + esc(t.ownerId) + '</small>' : '') + '</td>' +
         '<td><div class="admin-actions">' +
           '<button class="btn-sm btn-line" data-manage-tournament="' + esc(t.id) + '">Управлять</button>' +
           '<button class="btn-sm btn-ghost" data-edit-tournament="' + esc(t.id) + '">Редакт.</button>' +
@@ -495,8 +503,10 @@
       format: 'single_elimination',
       scoringFormat: tScoring.value.trim() || '6_games',
       maxTeams: Number(tMaxTeams.value) || 16,
-      status: tStatus.value
+      status: tStatus.value,
+      organizerName: tOrganizerName.value.trim()
     };
+    if (isSuper() && tOwnerId.value.trim()) payload.ownerId = tOwnerId.value.trim();
     const id = tId.value;
     if (id) { payload.id = id; runAction('update_tournament', payload, { onSuccess: resetTournamentForm }); }
     else { runAction('add_tournament', payload, { onSuccess: resetTournamentForm }); }
@@ -547,6 +557,8 @@
       tEnd.value = t.endDate || '';
       tScoring.value = t.scoringFormat || '6_games';
       tMaxTeams.value = t.maxTeams || 16;
+      tOrganizerName.value = t.organizerName || '';
+      tOwnerId.value = t.ownerId || '';
       tSaveBtn.textContent = 'Сохранить турнир';
       tCancelBtn.classList.remove('hidden');
       tStatusWrap.classList.remove('hidden');
