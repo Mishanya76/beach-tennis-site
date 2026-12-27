@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Админка турниров — Пляжный теннис</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <link rel="stylesheet" href="../css/tournaments.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+</head>
+<body>
+    <header class="header">
+        <div class="container header__wrapper">
+            <a href="../index.html" class="logo">Пляжный теннис<br><span>Самарская область</span></a>
+            <nav class="nav" id="nav">
+                <a href="../index.html#news">Новости</a>
+                <a href="../tournaments/index.html">Турниры</a>
+                <a href="../index.html#gallery">Галерея</a>
+                <a href="../index.html#training">Тренировки</a>
+                <a href="../index.html#centers">Центры</a>
+                <a href="../index.html#contacts">Контакты</a>
+            </nav>
+            <button class="burger" id="burger" aria-label="Меню">
+                <span></span><span></span><span></span>
+            </button>
+        </div>
+    </header>
+
+    <section class="page-hero">
+        <div class="container">
+            <h1 class="page-hero__title">Админка турниров</h1>
+            <p class="page-hero__desc">Управление игроками, турнирами и составами. Запись данных выполняется через GitHub Actions.</p>
+        </div>
+    </section>
+
+    <section class="t-section">
+        <div class="container">
+            <div id="repoWarning"></div>
+
+            <div class="admin-card" id="authCard">
+                <h2>Вход</h2>
+                <p class="admin-note" style="margin-bottom:12px">Вставьте fine-grained GitHub PAT (Personal Access Token). Токен сохраняется в <code>localStorage</code> вашего браузера и используется только для вызова GitHub API.</p>
+                <div class="admin-row">
+                    <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555;flex:1">GitHub token
+                        <input id="tokenInput" class="t-input" type="password" placeholder="github_pat_...">
+                    </label>
+                    <button class="btn-sm btn-primary" id="loginBtn" type="button">Войти</button>
+                    <button class="btn-sm btn-ghost hidden" id="logoutBtn" type="button">Выйти</button>
+                </div>
+                <div id="authStatus" class="status-line"></div>
+            </div>
+
+            <div id="adminApp" class="hidden" style="margin-top:24px">
+                <div class="admin-card">
+                    <div class="admin-row" style="align-items:center">
+                        <div>
+                            <div style="font-size:14px;color:#6b7280">Вы вошли как</div>
+                            <div style="font-size:18px;font-weight:700" id="whoami"></div>
+                        </div>
+                        <div>
+                            <span class="pill" id="roleBadge"></span>
+                        </div>
+                        <div style="margin-left:auto">
+                            <button class="btn-sm btn-ghost" id="refreshBtn" type="button">Обновить данные</button>
+                        </div>
+                    </div>
+                    <div id="globalStatus" class="status-line"></div>
+                </div>
+
+                <div class="admin-layout" style="margin-top:24px">
+                    <div class="admin-card">
+                        <div class="t-section__head">
+                            <h2 style="margin:0">База игроков</h2>
+                        </div>
+                        <form id="playerForm" class="admin-row" style="margin-bottom:14px">
+                            <input type="hidden" id="playerId">
+                            <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Фамилия *
+                                <input id="pLastName" class="t-input" required>
+                            </label>
+                            <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Имя *
+                                <input id="pFirstName" class="t-input" required>
+                            </label>
+                            <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Telegram
+                                <input id="pTelegram" class="t-input" placeholder="@username">
+                            </label>
+                            <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Пол *
+                                <select id="pGender" class="t-select" required>
+                                    <option value="">—</option>
+                                    <option value="M">М</option>
+                                    <option value="F">Ж</option>
+                                </select>
+                            </label>
+                            <button class="btn-sm btn-primary" type="submit" id="playerSaveBtn">Добавить игрока</button>
+                            <button class="btn-sm btn-ghost hidden" type="button" id="playerCancelBtn">Отмена</button>
+                        </form>
+                        <div class="filters" style="margin:0 0 12px">
+                            <label>Поиск
+                                <input id="apSearch" class="t-input" type="text" placeholder="Фамилия / имя / telegram">
+                            </label>
+                            <label>Пол
+                                <select id="apGender" class="t-select">
+                                    <option value="">Все</option>
+                                    <option value="M">М</option>
+                                    <option value="F">Ж</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="t-table-wrap">
+                            <table class="t-table">
+                                <thead><tr><th>Фамилия</th><th>Имя</th><th>Telegram</th><th>Пол</th><th></th></tr></thead>
+                                <tbody id="adminPlayersBody"><tr><td colspan="5" style="padding:20px;color:#6b7280">Загрузка...</td></tr></tbody>
+                            </table>
+                        </div>
+                        <p class="admin-note">Удаление игрока доступно только super_admin. Игрока нельзя удалить, если он уже в составе команды.</p>
+                    </div>
+
+                    <div class="admin-card">
+                        <div class="t-section__head">
+                            <h2 style="margin:0">Турниры</h2>
+                        </div>
+                        <form id="tournamentForm" style="margin-bottom:16px">
+                            <input type="hidden" id="tId">
+                            <div class="admin-row">
+                                <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Название *
+                                    <input id="tTitle" class="t-input" required>
+                                </label>
+                                <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Тип *
+                                    <select id="tType" class="t-select">
+                                        <option value="doubles">Парный</option>
+                                        <option value="single">Одиночный</option>
+                                        <option value="mixed">Микст</option>
+                                    </select>
+                                </label>
+                                <label id="tStatusWrap" class="hidden" style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Статус
+                                    <select id="tStatus" class="t-select">
+                                        <option value="draft">Черновик</option>
+                                        <option value="published">Опубликован</option>
+                                        <option value="ongoing">Идёт</option>
+                                        <option value="finished">Завершён</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <div class="admin-row" style="margin-top:10px">
+                                <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Город
+                                    <input id="tCity" class="t-input">
+                                </label>
+                                <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Площадка
+                                    <input id="tVenue" class="t-input">
+                                </label>
+                                <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Адрес
+                                    <input id="tAddress" class="t-input">
+                                </label>
+                            </div>
+                            <div class="admin-row" style="margin-top:10px">
+                                <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Дата начала
+                                    <input id="tStart" class="t-input" type="date">
+                                </label>
+                                <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Дата окончания
+                                    <input id="tEnd" class="t-input" type="date">
+                                </label>
+                                <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Формат счёта
+                                    <input id="tScoring" class="t-input" placeholder="например 6_games">
+                                </label>
+                                <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Макс. команд
+                                    <input id="tMaxTeams" class="t-input" type="number" min="2" value="16">
+                                </label>
+                            </div>
+                            <div class="admin-actions" style="margin-top:12px">
+                                <button class="btn-sm btn-primary" type="submit" id="tSaveBtn">Создать турнир</button>
+                                <button class="btn-sm btn-ghost hidden" type="button" id="tCancelBtn">Отмена</button>
+                            </div>
+                        </form>
+
+                        <div class="t-table-wrap">
+                            <table class="t-table">
+                                <thead><tr><th>Турнир</th><th>Тип</th><th>Статус</th><th>Даты</th><th>Владелец</th><th></th></tr></thead>
+                                <tbody id="adminTournamentsBody"><tr><td colspan="6" style="padding:20px;color:#6b7280">Загрузка...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="admin-card" id="manageCard">
+                        <h2>Управление турниром</h2>
+                        <p class="admin-note" id="manageHint">Выберите турнир в таблице выше, чтобы управлять составом, сеткой и результатами.</p>
+                        <div id="manageArea" class="hidden">
+                            <div class="admin-row" style="align-items:center;margin-bottom:10px">
+                                <div>
+                                    <div style="font-size:18px;font-weight:700" id="manageTitle"></div>
+                                    <div class="admin-note" id="manageMeta" style="margin-top:4px"></div>
+                                </div>
+                                <div style="margin-left:auto" class="admin-actions">
+                                    <button class="btn-sm btn-ghost" id="manageRefreshBtn" type="button">Обновить</button>
+                                </div>
+                            </div>
+                            <div id="manageStatus" class="status-line"></div>
+
+                            <h3>Команды</h3>
+                            <div id="teamFormWrap"></div>
+                            <div id="teamsAdminList" style="margin-top:12px"></div>
+
+                            <h3>Сетка</h3>
+                            <div class="admin-actions" style="margin-bottom:10px">
+                                <button class="btn-sm btn-primary" id="generateBracketBtn" type="button">Сгенерировать сетку</button>
+                                <span class="admin-note" style="margin:0">Генерация создаёт сетку заново на основе текущих команд (bye добавляется автоматически при нечётном числе).</span>
+                            </div>
+                            <div id="matchesAdminList"></div>
+                        </div>
+                    </div>
+
+                    <div class="admin-card hidden" id="rolesCard">
+                        <h2>Пользователи и роли</h2>
+                        <p class="admin-note">Только super_admin. Укажите GitHub username пользователей.</p>
+                        <div class="admin-row" style="margin-top:12px">
+                            <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Super admins (через запятую)
+                                <input id="rolesSupers" class="t-input" placeholder="owner1, owner2">
+                            </label>
+                        </div>
+                        <div class="admin-row" style="margin-top:10px">
+                            <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#555">Organizers (через запятую)
+                                <input id="rolesOrgs" class="t-input" placeholder="org1, org2">
+                            </label>
+                        </div>
+                        <div class="admin-actions" style="margin-top:12px">
+                            <button class="btn-sm btn-primary" id="saveRolesBtn" type="button">Сохранить роли</button>
+                        </div>
+                        <p class="admin-note">Изменение ролей вступает в силу после обновления <code>data-tournaments.json</code> (после выполнения workflow).</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <div class="container footer__wrapper">
+            <div class="footer__brand">
+                <a href="../index.html" class="logo">Пляжный теннис<br><span>Самарская область</span></a>
+                <p>Развитие пляжного тенниса в регионе</p>
+            </div>
+            <nav class="footer__nav">
+                <a href="../index.html#news">Новости</a>
+                <a href="../tournaments/index.html">Турниры</a>
+                <a href="../index.html#centers">Центры</a>
+                <a href="../admin/index.html">Админка</a>
+            </nav>
+            <div class="footer__contacts">
+                <a href="tel:+78461234567">+7 (846) 123-45-67</a>
+                <p>г. Самара</p>
+            </div>
+        </div>
+        <div class="footer__bottom">
+            <div class="container">
+                <div class="footer__legal">
+                    <span class="footer__age">0+</span>
+                    <span>© 2026 Пляжный теннис Самарской области</span>
+                </div>
+            </div>
+        </div>
+    </footer>
+    <script src="../js/tournaments-common.js"></script>
+    <script src="../js/admin-page.js"></script>
+    <script>
+    // mobile nav
+    document.addEventListener('DOMContentLoaded', function() {
+        var burger = document.getElementById('burger');
+        var nav = document.getElementById('nav');
+        if (burger && nav) {
+            burger.addEventListener('click', function() { nav.classList.toggle('open'); });
+            nav.querySelectorAll('a').forEach(function(a) { a.addEventListener('click', function() { nav.classList.remove('open'); }); });
+        }
+    });
+    </script>
+</body>
+</html>
