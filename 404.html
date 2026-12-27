@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Страница не найдена — Пляжный теннис</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div class="container" style="text-align:center;padding:160px 24px">
+        <h1 style="font-size:32px;margin-bottom:12px">Страница не найдена</h1>
+        <p style="color:#555;margin-bottom:24px">Проверьте адрес или вернитесь на главную.</p>
+        <a class="btn btn--primary" href="index.html">На главную</a>
+        <p style="margin-top:24px"><a class="t-link" href="tournaments/index.html" style="color:#0077b6">Раздел турниров</a></p>
+    </div>
+    <script>
+        // Поддержка адресов вида /tournaments/:id на статическом GitHub Pages
+        (function () {
+            var path = location.pathname;
+            var marker = '/tournaments/';
+            var idx = path.lastIndexOf(marker);
+            if (idx === -1) return;
+            var tail = path.slice(idx + marker.length).replace(/\/$/, '');
+            if (!tail || tail.indexOf('/') !== -1) return;
+            var target = path.slice(0, idx + marker.length) + '?id=' + encodeURIComponent(tail) + location.search;
+            location.replace(target);
+        })();
+    </script>
+</body>
+</html>
